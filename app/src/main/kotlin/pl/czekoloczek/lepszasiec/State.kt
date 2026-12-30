@@ -76,6 +76,14 @@ class Prefs(context: Context) {
         get() = store.getInt("limit", 1000)
         set(value) = store.edit().putInt("limit", value).apply()
 
+    /**
+     * Set right before the Wi-Fi service is told anything and cleared when Android has survived it. Still set at the start
+     * means that the last attempt took Android down, and then the app must not try again by itself.
+     */
+    var risky: Boolean
+        get() = store.getBoolean("risky", false)
+        set(value) { store.edit().putBoolean("risky", value).commit() }
+
     val usedBytes get() = if (store.getString("day", "") == today()) store.getLong("used", 0) else 0
 
     fun addUsed(bytes: Long) {

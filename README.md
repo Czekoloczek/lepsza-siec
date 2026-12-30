@@ -9,7 +9,7 @@ An Android app that keeps the phone on the better of two networks: Wi-Fi or mobi
 - To switch, it registers as the scorer of the Wi-Fi service and reports the network as unusable, the way Google's own scorer does. Wi-Fi stays connected. When the app stops, crashes or loses root, the Wi-Fi service returns to its own judgement.
 - Mobile data has a daily limit and is not used in roaming unless you allow it.
 
-Root is used by one small process (`Helper.kt`) that does only these two things: it measures, also past an active VPN, and it talks to the Wi-Fi service. Nothing on the system partition is changed.
+Root is used only to start one small process (`Helper.kt`), which gives root up at once and works as the `adb shell` user. It does two things: it measures, also past an active VPN, and it talks to the Wi-Fi service. Nothing on the system partition is changed.
 
 ## Requirements
 

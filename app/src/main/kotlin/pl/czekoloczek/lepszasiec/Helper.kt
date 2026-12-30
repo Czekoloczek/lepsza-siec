@@ -8,6 +8,7 @@ import android.net.wifi.WifiConnectedSessionInfo
 import android.os.Binder
 import android.os.Process
 import android.os.ServiceManager
+import android.system.Os
 import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -18,9 +19,13 @@ import javax.net.ssl.SSLSocketFactory
 import kotlin.system.exitProcess
 
 /**
- * The part that runs as root, started from the APK with app_process. It talks over its standard input and output, one
- * line per message. Root is needed twice: to tell the Wi-Fi service that the network is unusable, and to measure a
- * network past an active VPN.
+ * The part with more rights than an app, started from the APK with su and app_process. It talks over its standard input
+ * and output, one line per message. The rights are needed twice: to tell the Wi-Fi service that the network is unusable,
+ * and to measure a network past an active VPN.
+ *
+ * It gives root up at once and works as the adb shell user, which has all the permissions for this. It must never call
+ * the Wi-Fi service as root: WifiServiceImpl.bindScorerService() looks up the packages of the caller, root has none, and
+ * the null pointer restarts the whole Android (seen on Android 16, the same code is in Android 17 QPR2).
  *
  *   probe <id> <network handle> <bytes>  ->  probe <id> <rtt ms or -1> <kbps or -1> <bytes used> <error>
  *   wifi bad | wifi auto                 ->  wifi <text>
@@ -34,6 +39,11 @@ object Helper {
     private val connections = ConcurrentHashMap<Long, Connection>()
 
     @JvmStatic fun main(args: Array<String>) {
+        if (Process.myUid() == 0) becomeShell()
+        if (Process.myUid() != SHELL_UID) {
+            say("refused uid ${Process.myUid()}")
+            exitProcess(1)
+        }
         say("ready ${Process.myUid()}")
         try {
             while (true) {
@@ -53,6 +63,19 @@ object Helper {
             Thread.sleep(300) // the calls to the Wi-Fi service are one-way
             exitProcess(0)
         }
+    }
+
+    /** Starts this program again as the shell user. A new program, because setuid changes only the calling thread. */
+    private fun becomeShell() {
+        if (System.getenv(RESTARTED) != null) return
+        Os.setgid(SHELL_UID)
+        Os.setuid(SHELL_UID)
+        val environment = System.getenv() + (RESTARTED to "1")
+        Os.execve(
+            "/system/bin/app_process",
+            arrayOf("app_process", "/system/bin", "--nice-name=lepszasiec", Helper::class.java.name),
+            environment.map { "${it.key}=${it.value}" }.toTypedArray(),
+        )
     }
 
     @Synchronized fun say(line: String) { out.println(line); out.flush() }
@@ -246,4 +269,6 @@ object Helper {
 
     private const val HOST = "speed.cloudflare.com"
     private const val TIMEOUT_MS = 4000
+    private const val SHELL_UID = 2000
+    private const val RESTARTED = "LEPSZASIEC_SHELL"
 }

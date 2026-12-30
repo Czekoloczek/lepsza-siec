@@ -37,6 +37,7 @@ waitfor WIFI 30 && echo "Wi-Fi is back after the kill" || fail "Wi-Fi did not co
 cat out/helper.txt
 
 echo "== screenshot"
+[ "$(adb shell pidof system_server)" = "$pid" ] || fail "Android restarted during the tests"
 adb shell am start -W -n $pkg/.MainActivity >/dev/null; sleep 3
 adb exec-out screencap -p > out/screen.png
 adb logcat -d > out/logcat.txt

@@ -61,6 +61,13 @@ class SwitchService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         startForeground(1, notification("Uruchamiam…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         State.log("Start, wersja ${BuildConfig.VERSION_NAME}")
+        if (prefs.risky) {
+            stopped = true
+            State.log("Zatrzymane: poprzednie przełączenie mogło zrestartować Androida. Włącz ponownie, żeby spróbować jeszcze raz.")
+            prefs.risky = false
+            stopSelf()
+            return
+        }
         connectivity.registerDefaultNetworkCallback(defaultCallback, engine)
         engine.post { hold(Link.WIFI); hold(Link.CELL); openRoot(); round() }
     }
@@ -81,6 +88,7 @@ class SwitchService : Service() {
             links.values.forEach { state -> state.callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } } }
             runCatching { connectivity.unregisterNetworkCallback(defaultCallback) }
             root?.close()
+            prefs.risky = false
             State.log("Stop, system wybiera sieć sam")
             State.view = View()
             thread.quitSafely()
@@ -199,6 +207,7 @@ class SwitchService : Service() {
                 record(link, Sample(words[2].toInt().takeIf { it >= 0 }, words[3].toInt().takeIf { it >= 0 }), error)
                 if (links.values.all { it.waitingFor == null }) evaluate()
             }
+            "refused" -> State.log("Pomocnik nie mógł porzucić roota i odmówił pracy ($line)")
             "wifi" -> State.log("Usługa Wi-Fi: ${line.removePrefix("wifi ")}")
         }
     }
@@ -214,10 +223,15 @@ class SwitchService : Service() {
         val bad = (test?.wantBad ?: (decider.current == Link.CELL)) && links.getValue(Link.WIFI).network != null
         if (bad != wifiMarkedBad && rootReady) {
             wifiMarkedBad = bad
+            prefs.risky = true
+            engine.removeCallbacks(survived)
+            engine.postDelayed(survived, 10_000)
             root?.send(if (bad) "wifi bad" else "wifi auto")
         }
         publish()
     }
+
+    private val survived = Runnable { prefs.risky = false }
 
     // --- rounds
 
