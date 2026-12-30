@@ -320,15 +320,18 @@ class SwitchService : Service() {
 
     private fun startTest() {
         if (test != null) return
-        test = SwitchTest().also { it.start() }
+        val started = SwitchTest(defaultLink ?: Link.WIFI)
+        test = started
+        started.start()
         publish()
     }
 
-    /** Moves the traffic to mobile data and back, and writes down whether the phone really did it. */
-    private inner class SwitchTest {
+    /** Moves the traffic to the other link and back, and writes down whether the phone really did it. */
+    private inner class SwitchTest(private val origin: Link) {
         var wantBad: Boolean? = null
             private set
         private val seen = HashSet<Link>()
+        private var target = origin
         private var step = 0
         private var stepAt = 0L
 
@@ -336,7 +339,7 @@ class SwitchService : Service() {
             State.log("TEST: początek, tryb ${prefs.mode}, VPN ${if (vpn) "włączony" else "wyłączony"}")
             if (!rootReady) return finish("nie ma dostępu do roota")
             for (link in Link.entries) blocked(link)?.let { return finish("${name(link)}: $it") }
-            wantBad = false
+            wantBad = origin == Link.CELL
             apply()
             engine.removeCallbacks(nextRound)
             round()
@@ -348,31 +351,29 @@ class SwitchService : Service() {
             if (sample.rttMs != null) State.log("TEST: ${name(link)} odpowiada w ${sample.rttMs} ms${sample.kbps?.let { ", ${it / 1000.0} Mb/s" } ?: ""}")
             else State.log("TEST: ${name(link)} nie odpowiada. $error")
             seen += link
-            if (seen.size == 2) {
-                if (defaultLink == Link.CELL) State.log("TEST: ruch już szedł przez dane komórkowe")
-                next(1, true)
-            }
+            if (seen.size == 2) next(1, origin.other)
         }
 
         fun defaultChanged(link: Link?) {
             val took = SystemClock.elapsedRealtime() - stepAt
-            if (step == 1 && link == Link.CELL) { State.log("TEST: przejście na dane komórkowe: OK, $took ms"); engine.postDelayed({ next(2, false) }, 4_000) }
-            if (step == 2 && link == Link.WIFI) { State.log("TEST: powrót na Wi-Fi: OK, $took ms"); finish(null) }
+            if (step == 0 || link != target) return
+            State.log("TEST: ${if (step == 1) "przejście na" else "powrót na"} ${name(target)}: OK, $took ms")
+            if (step == 1) engine.postDelayed({ next(2, origin) }, 4_000) else finish(null)
         }
 
-        private fun next(number: Int, bad: Boolean) {
+        private fun next(number: Int, link: Link) {
             if (test !== this) return
             step = number
             stepAt = SystemClock.elapsedRealtime()
-            wantBad = bad
+            target = link
+            wantBad = link == Link.CELL
             apply()
-            engine.postDelayed({ if (step == number && test === this) finish(if (bad) "telefon nie przeszedł na dane komórkowe w 20 s" else "telefon nie wrócił na Wi-Fi w 20 s") }, 20_000)
+            engine.postDelayed({ if (step == number && test === this) finish("telefon nie przeszedł na ${name(link)} w 20 s") }, 20_000)
         }
 
         private fun finish(error: String?) {
             State.log(if (error == null) "TEST: wszystko działa" else "TEST: nieudany, $error")
             test = null
-            decider.force(Link.WIFI, SystemClock.elapsedRealtime())
             apply()
         }
     }

@@ -45,6 +45,17 @@ class SwitchingTest {
         assertTrue(State.journal().joinToString("\n"), State.journal().any { "TEST: wszystko działa" in it })
     }
 
+    @Test fun testStartedOnMobileData() {
+        Prefs(context).mode = Mode.CELL
+        context.startService(SwitchService.intent(context, SwitchService.SETTINGS))
+        waitFor(20, "mobile data is used") { State.view.using == Link.CELL }
+        val before = State.journal().size
+        context.startService(SwitchService.intent(context, SwitchService.TEST))
+        waitFor(80, "the test ends") { State.journal().drop(before).any { "TEST: wszystko" in it || "TEST: nieudany" in it } }
+        assertTrue(State.journal().joinToString("\n"), State.journal().drop(before).any { "TEST: wszystko działa" in it })
+        assertTrue("it ends where it started", State.view.using == Link.CELL)
+    }
+
     @Test fun manualModes() {
         Prefs(context).mode = Mode.CELL
         context.startService(SwitchService.intent(context, SwitchService.SETTINGS))
