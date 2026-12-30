@@ -11,8 +11,14 @@ transport() { adb shell dumpsys connectivity | tr -d '\r' | grep -E "NetworkAgen
 waitfor() { for _ in $(seq 1 "$2"); do [ "$(transport)" = "Transports: $1" ] && return 0; sleep 1; done; return 1; }
 
 adb root >/dev/null; sleep 3; adb wait-for-device
+# Three buttons instead of gestures: the gesture bar samples the screen, which crashes some software renderers.
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
+adb shell settings put secure adaptive_connectivity_enabled 1
+sleep 10
+pid=$(adb shell pidof system_server)
 adb shell svc wifi enable; adb shell svc data enable
 waitfor WIFI 60 || fail "the emulator does not use Wi-Fi at the start: $(transport)"
+[ "$(adb shell pidof system_server)" = "$pid" ] || echo "WARNING: Android itself restarted, the emulator is unstable"
 adb install -r "$apk" && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
 adb logcat -c

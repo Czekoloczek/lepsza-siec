@@ -43,6 +43,13 @@ jobs:
   emulator:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: "37.2", gpu: swangle_indirect }
+          - { api: "37.2", gpu: guest }
+          - { api: "36", gpu: swiftshader_indirect }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -55,16 +62,16 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Build the test APKs
         run: gradle --no-daemon assembleDebug assembleDebugAndroidTest
-      - name: Switch networks on Android 17 QPR2
+      - name: Switch networks on the emulator
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: "37.2"
+          api-level: "${{ matrix.api }}"
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.gpu }} -memory 6144
           disable-animations: true
           script: bash scripts/emulator-test.sh
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: emulator, path: out/ }
+        with: { name: "emulator-${{ matrix.api }}-${{ matrix.gpu }}", path: out/ }
