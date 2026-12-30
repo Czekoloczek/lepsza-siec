@@ -48,6 +48,13 @@ adb shell 'kill -9 $(pidof lepszasiec)' || fail "no helper to kill"
 waitfor WIFI 90 && echo "Wi-Fi is back after the kill" || fail "Wi-Fi did not come back after the kill"
 cat out/helper.txt
 
+echo "== measuring when su gives no groups, as KernelSU does for apps"
+net=$(default)
+handle=$(( (net << 32) | 0xcafed00d ))
+( sleep 4; echo "probe a $handle 0"; sleep 8; echo quit ) | adb shell "su 0,0 env CLASSPATH=$path app_process /system/bin --nice-name=lepszasiec $pkg.Helper" > out/nogroups.txt 2>&1
+cat out/nogroups.txt
+grep -qE '^probe a [0-9]+ ' out/nogroups.txt || fail "no measurement without the inet group"
+
 echo "== screenshot"
 [ "$(adb shell pidof system_server)" = "$pid" ] || fail "Android restarted during the tests"
 adb shell am start -W -n $pkg/.MainActivity >/dev/null; sleep 3
