@@ -116,7 +116,12 @@ class MainActivity : Activity() {
     }
 
     private fun share() {
+        val view = State.view
+        fun line(name: String, link: LinkView) = "$name: ${link.note.ifEmpty { "działa" }}, ${link.rttMs ?: "–"} ms, " +
+            "błędy ${link.lossPercent ?: "–"}%, ${link.kbps?.let { it / 1000.0 } ?: "–"} Mb/s\n"
         val text = "Lepsza sieć ${BuildConfig.VERSION_NAME}, Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})\n" +
+            "Teraz: ${view.status}${if (view.vpn) ", VPN" else ""}, tryb ${prefs.mode}\n" +
+            line("Wi-Fi", view.wifi) + line("Dane", view.cell) +
             State.journal().joinToString("\n")
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
     }

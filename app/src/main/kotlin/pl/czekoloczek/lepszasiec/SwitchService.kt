@@ -279,7 +279,14 @@ class SwitchService : Service() {
         test?.sample(link, sample, error)
     }
 
+    private var summaryAt = -1_000_000L
+
     private fun evaluate() {
+        val time = SystemClock.elapsedRealtime()
+        if (time - summaryAt >= 5 * 60_000 && links.values.any { it.stats.measured }) {
+            summaryAt = time
+            State.log("Pomiar: Wi-Fi ${sum(Link.WIFI)}; dane ${sum(Link.CELL)}")
+        }
         if (test == null && prefs.mode == Mode.AUTO) {
             val now = SystemClock.elapsedRealtime()
             val wifi = links.getValue(Link.WIFI).stats
