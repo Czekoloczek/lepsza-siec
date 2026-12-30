@@ -65,6 +65,16 @@ class SwitchingTest {
         }
     }
 
+    @Test fun doesNotRepeatWhatRestartedAndroid() {
+        context.stopService(SwitchService.intent(context))
+        waitFor(10, "it is off") { !State.view.running }
+        Prefs(context).riskyRun = "an earlier run of Android"
+        context.startForegroundService(SwitchService.intent(context))
+        waitFor(20, "it stops by itself") { State.journal(3).any { "Zatrzymane" in it } && !State.view.running }
+        context.startForegroundService(SwitchService.intent(context))
+        waitFor(40, "the second start works") { State.view.wifi.pageMs != null }
+    }
+
     /** scripts/emulator-test.sh slows the Wi-Fi down for a while when it sees the first line in the log. */
     @Test fun slowWifiIsLeftUntilItRecovers() {
         if (InstrumentationRegistry.getArguments().getString("slow") == null) return

@@ -9,6 +9,7 @@ import android.os.Binder
 import android.os.Process
 import android.os.ServiceManager
 import android.system.Os
+import java.io.File
 import java.io.InputStream
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -27,6 +28,7 @@ import kotlin.system.exitProcess
  * the Wi-Fi service as root: WifiServiceImpl.bindScorerService() looks up the packages of the caller, root has none, and
  * the null pointer restarts the whole Android (seen on Android 16, the same code is in Android 17 QPR2).
  *
+ *   (at the start)                       ->  ready <uid> <which run of Android this is>
  *   probe <id> <network handle> <bytes>  ->  probe <id> <rtt ms or -1> <kbps or -1> <bytes used> <error>
  *   wifi bad | wifi auto                 ->  wifi <text>
  *
@@ -44,7 +46,7 @@ object Helper {
             say("refused uid ${Process.myUid()}")
             exitProcess(1)
         }
-        say("ready ${Process.myUid()}")
+        say("ready ${Process.myUid()} ${androidRun()}")
         try {
             while (true) {
                 val words = (readlnOrNull() ?: break).trim().split(' ')
@@ -80,6 +82,12 @@ object Helper {
             environment.map { "${it.key}=${it.value}" }.toTypedArray(),
         )
     }
+
+    /** Changes when the phone boots and also when only Android itself restarts. */
+    private fun androidRun(): String = runCatching {
+        val count = ProcessBuilder("getprop", "sys.system_server.start_count").start().inputStream.bufferedReader().readText().trim()
+        File("/proc/sys/kernel/random/boot_id").readText().trim() + "/" + count
+    }.getOrDefault("unknown")
 
     @Synchronized fun say(line: String) { out.println(line); out.flush() }
 

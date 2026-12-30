@@ -31,6 +31,7 @@ class SwitchService : Service() {
     private val decider = Decider()
     private var root: RootChannel? = null
     private var rootReady = false
+    private var androidRun = "unknown"
     private var stopped = false
     private var wifiMarkedBad = false
     private var roundNumber = 0
@@ -61,13 +62,6 @@ class SwitchService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         startForeground(1, notification("Uruchamiam…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         State.log("Start, wersja ${BuildConfig.VERSION_NAME}")
-        if (prefs.risky) {
-            stopped = true
-            State.log("Zatrzymane: poprzednie przełączenie mogło zrestartować Androida. Włącz ponownie, żeby spróbować jeszcze raz.")
-            prefs.risky = false
-            stopSelf()
-            return
-        }
         connectivity.registerDefaultNetworkCallback(defaultCallback, engine)
         engine.post { hold(Link.WIFI); hold(Link.CELL); openRoot(); round() }
     }
@@ -88,7 +82,7 @@ class SwitchService : Service() {
             links.values.forEach { state -> state.callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } } }
             runCatching { connectivity.unregisterNetworkCallback(defaultCallback) }
             root?.close()
-            prefs.risky = false
+            prefs.riskyRun = ""
             State.log("Stop, system wybiera sieć sam")
             State.view = View()
             thread.quitSafely()
@@ -190,6 +184,14 @@ class SwitchService : Service() {
         val words = line.split(' ', limit = 6)
         when (words[0]) {
             "ready" -> {
+                androidRun = words.getOrElse(2) { "unknown" }
+                val before = prefs.riskyRun
+                prefs.riskyRun = ""
+                if (before.isNotEmpty() && before != androidRun) {
+                    State.log("Zatrzymane: Android zrestartował się zaraz po poprzednim przełączeniu. Włącz ponownie, żeby spróbować jeszcze raz.")
+                    stopSelf()
+                    return
+                }
                 rootReady = true
                 problem = null
                 State.log("Pomocnik działa (uid ${words.getOrNull(1)})")
@@ -223,7 +225,7 @@ class SwitchService : Service() {
         val bad = (test?.wantBad ?: (decider.current == Link.CELL)) && links.getValue(Link.WIFI).network != null
         if (bad != wifiMarkedBad && rootReady) {
             wifiMarkedBad = bad
-            prefs.risky = true
+            prefs.riskyRun = androidRun
             engine.removeCallbacks(survived)
             engine.postDelayed(survived, 10_000)
             root?.send(if (bad) "wifi bad" else "wifi auto")
@@ -231,7 +233,7 @@ class SwitchService : Service() {
         publish()
     }
 
-    private val survived = Runnable { prefs.risky = false }
+    private val survived = Runnable { prefs.riskyRun = "" }
 
     // --- rounds
 
