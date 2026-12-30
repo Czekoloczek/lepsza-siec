@@ -65,6 +65,7 @@ class Decider {
     var current = Link.WIFI
         private set
     private var streak = 0
+    private var bothDead = 0
     private var switchedAt = Long.MIN_VALUE / 2
 
     data class Verdict(val link: Link, val reason: String)
@@ -75,12 +76,17 @@ class Decider {
             !wifiPresent && cellPresent -> return change(Link.CELL, now, "nie ma Wi-Fi")
             !cellPresent -> return change(Link.WIFI, now, "dane komórkowe niedostępne")
             wifi == null || cell == null -> { streak = 0; return null }
-            wifi.isInfinite() && cell.isInfinite() -> { streak = 0; return null }
+            wifi.isInfinite() && cell.isInfinite() -> {
+                // Nothing to compare. Wi-Fi means here that Android chooses, so nobody is kept on mobile data for nothing.
+                streak = 0
+                return if (++bothDead < ROUNDS) null else change(Link.WIFI, now, "żadna sieć nie odpowiada, wybiera Android")
+            }
             current == Link.WIFI && wifi.isInfinite() -> return change(Link.CELL, now, "Wi-Fi nie odpowiada")
             current == Link.CELL && cell.isInfinite() -> return change(Link.WIFI, now, "dane komórkowe nie odpowiadają")
             current == Link.WIFI -> cell < wifi * CELL_BETTER && wifi - cell > MIN_GAIN_MS
             else -> wifi < cell * WIFI_AS_GOOD || wifi < GOOD_ENOUGH_MS
         }
+        bothDead = 0
         streak = if (want) streak + 1 else 0
         if (streak < ROUNDS || now - switchedAt < MIN_STAY_MS) return null
         return change(
@@ -93,6 +99,7 @@ class Decider {
 
     private fun change(link: Link, now: Long, reason: String): Verdict? {
         streak = 0
+        bothDead = 0
         if (link == current) return null
         current = link
         switchedAt = now

@@ -68,7 +68,10 @@ object Helper {
     /** Starts this program again as the shell user. A new program, because setuid changes only the calling thread. */
     private fun becomeShell() {
         if (System.getenv(RESTARTED) != null) return
-        Os.setgid(SHELL_UID)
+        // Name lookups and binding to a network go through sockets that only the group inet may open. The adb shell has
+        // that group, a process started by the su of KernelSU does not.
+        runCatching { Os::class.java.getMethod("setgroups", IntArray::class.java).invoke(null, intArrayOf(INET_GID)) }
+        Os.setgid(INET_GID)
         Os.setuid(SHELL_UID)
         val environment = System.getenv() + (RESTARTED to "1")
         Os.execve(
@@ -270,5 +273,6 @@ object Helper {
     private const val HOST = "speed.cloudflare.com"
     private const val TIMEOUT_MS = 4000
     private const val SHELL_UID = 2000
+    private const val INET_GID = 3003
     private const val RESTARTED = "LEPSZASIEC_SHELL"
 }

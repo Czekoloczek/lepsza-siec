@@ -50,6 +50,15 @@ class DeciderTest {
         assertEquals(Link.WIFI, d.current)
     }
 
+    @Test fun nobodyIsLeftOnMobileDataWhenNothingAnswers() {
+        val d = Decider()
+        assertEquals(Link.CELL, d.step(null, null, w = false)?.link)
+        assertNull("not measured yet", d.step(null, Double.POSITIVE_INFINITY))
+        val back = (1..5).firstOrNull { d.step(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY) != null }
+        assertEquals(3, back)
+        assertEquals(Link.WIFI, d.current)
+    }
+
     @Test fun missingNetworks() {
         val d = Decider()
         assertEquals(Link.CELL, d.step(null, 900.0, w = false)?.link)

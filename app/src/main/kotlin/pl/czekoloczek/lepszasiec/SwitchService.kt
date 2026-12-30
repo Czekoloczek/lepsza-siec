@@ -387,6 +387,9 @@ class SwitchService : Service() {
             else -> "Używasz: ${name(using)}"
         }
         State.view = View(true, using, status, problem, view(Link.WIFI), view(Link.CELL), vpn, test != null)
+        val silent = links.values.all { it.network != null && it.stats.dead }
+        val problem = problem ?: if (silent) "Żadna sieć nie odpowiada na pomiar, więc wybiera Android. Szczegóły są w dzienniku." else null
+        State.view = State.view.copy(problem = problem)
         val text = problem ?: when (prefs.mode) {
             Mode.AUTO -> "Wybieram lepszą sieć"
             Mode.WIFI -> "Tylko Wi-Fi"
