@@ -33,7 +33,7 @@ echo "== Wi-Fi slowed down by 1.2 s"
   until adb logcat -d -s LepszaSiecTest | grep -q NORMAL; do sleep 1; done
   adb shell tc qdisc del dev wlan0 root && echo "normal again" ) &
 slow=$!
-timeout 420 adb shell am instrument -w -e slow 1 -e class $pkg.SwitchingTest#slowWifiIsLeftUntilItRecovers \
+timeout 540 adb shell am instrument -w -e slow 1 -e class $pkg.SwitchingTest#slowWifiIsLeftUntilItRecovers \
   $pkg.test/androidx.test.runner.AndroidJUnitRunner | tee out/slow.txt
 grep -q '^OK (' out/slow.txt || fail "slow Wi-Fi"
 kill $slow 2>/dev/null; adb shell tc qdisc del dev wlan0 root 2>/dev/null

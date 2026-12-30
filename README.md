@@ -6,6 +6,7 @@ An Android app that keeps the phone on the better of two networks: Wi-Fi or mobi
 
 - Every 10 seconds (60 with the screen off) it sends a small HTTPS request over both networks and notes the delay and the failures. Every minute or two it also downloads 100 kB to estimate the speed. All of it goes to `speed.cloudflare.com`.
 - From that it estimates how long a web page would take. Mobile data has to be clearly better three times in a row to be chosen; a network that stopped answering is left at once.
+- A Wi-Fi that is only good enough, while mobile data works well, has to stay good for two minutes before the app returns to it. Every return that did not last doubles that time, up to 16 minutes, so the phone does not hop between networks.
 - To switch, it registers as the scorer of the Wi-Fi service and reports the network as unusable, the way Google's own scorer does. Wi-Fi stays connected. When the app stops, crashes or loses root, the Wi-Fi service returns to its own judgement.
 - Mobile data has a daily limit and is not used in roaming unless you allow it.
 

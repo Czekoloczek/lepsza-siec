@@ -94,7 +94,7 @@ class SwitchingTest {
         SystemClock.sleep(20_000)
         assertTrue("it stays on mobile data", State.view.using == Link.CELL)
         android.util.Log.i("LepszaSiecTest", "NORMAL")
-        waitFor(150, "Wi-Fi is used again") { State.view.using == Link.WIFI }
+        waitFor(300, "Wi-Fi is used again") { State.view.using == Link.WIFI }
     }
 
     private fun waitFor(seconds: Int, what: String, condition: () -> Boolean) {
