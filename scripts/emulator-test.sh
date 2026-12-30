@@ -39,12 +39,13 @@ grep -q '^OK (' out/slow.txt || fail "slow Wi-Fi"
 kill $slow 2>/dev/null; adb shell tc qdisc del dev wlan0 root 2>/dev/null
 adb logcat -d -s LepszaSiec AndroidRuntime > out/journal.txt
 
+# Nothing holds the Wi-Fi here, so Android may also disconnect it and needs up to a minute to connect again.
 echo "== the helper alone, killed while Wi-Fi is marked as bad"
 path=$(adb shell pm path $pkg | tr -d '\r' | sed 's/package://' | head -1)
 ( echo "wifi bad"; sleep 40 ) | adb shell "CLASSPATH=$path app_process /system/bin --nice-name=lepszasiec $pkg.Helper" > out/helper.txt 2>&1 &
 waitfor CELLULAR 20 && echo "moved to mobile data" || fail "helper did not move the traffic"
 adb shell 'kill -9 $(pidof lepszasiec)' || fail "no helper to kill"
-waitfor WIFI 30 && echo "Wi-Fi is back after the kill" || fail "Wi-Fi did not come back after the kill"
+waitfor WIFI 90 && echo "Wi-Fi is back after the kill" || fail "Wi-Fi did not come back after the kill"
 cat out/helper.txt
 
 echo "== screenshot"
