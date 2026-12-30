@@ -28,7 +28,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           printf %s "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/key.p12"
-          KEYSTORE_FILE="$RUNNER_TEMP/key.p12" gradle --no-daemon testReleaseUnitTest assembleRelease
+          KEYSTORE_FILE="$RUNNER_TEMP/key.p12" gradle --no-daemon testDebugUnitTest assembleRelease
           rm "$RUNNER_TEMP/key.p12"
       - name: Check the APK
         run: |
