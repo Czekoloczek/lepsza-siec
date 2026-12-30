@@ -26,6 +26,17 @@ adb logcat -c
 echo "== end-to-end tests"
 timeout 420 adb shell am instrument -w $pkg.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt
 grep -q '^OK (' out/instrumentation.txt || fail "instrumentation"
+
+echo "== Wi-Fi slowed down by 1.2 s"
+( until adb logcat -d -s LepszaSiecTest | grep -q SLOW; do sleep 1; done
+  adb shell tc qdisc add dev wlan0 root netem delay 1200ms && echo "slowed down"
+  until adb logcat -d -s LepszaSiecTest | grep -q NORMAL; do sleep 1; done
+  adb shell tc qdisc del dev wlan0 root && echo "normal again" ) &
+slow=$!
+timeout 420 adb shell am instrument -w -e slow 1 -e class $pkg.SwitchingTest#slowWifiIsLeftUntilItRecovers \
+  $pkg.test/androidx.test.runner.AndroidJUnitRunner | tee out/slow.txt
+grep -q '^OK (' out/slow.txt || fail "slow Wi-Fi"
+kill $slow 2>/dev/null; adb shell tc qdisc del dev wlan0 root 2>/dev/null
 adb logcat -d -s LepszaSiec AndroidRuntime > out/journal.txt
 
 echo "== the helper alone, killed while Wi-Fi is marked as bad"

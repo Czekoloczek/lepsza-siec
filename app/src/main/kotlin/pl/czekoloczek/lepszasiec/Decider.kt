@@ -23,7 +23,7 @@ class LinkStats {
         if (sample.rttMs == null) { failuresInRow++; return }
         failuresInRow = 0
         rtts.addLast(sample.rttMs)
-        if (rtts.size > 5) rtts.removeFirst()
+        if (rtts.size > 3) rtts.removeFirst()
         sample.kbps?.let {
             speeds.addLast(now to it)
             if (speeds.size > 3) speeds.removeFirst()

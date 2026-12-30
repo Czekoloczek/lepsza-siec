@@ -65,6 +65,17 @@ class SwitchingTest {
         }
     }
 
+    /** scripts/emulator-test.sh slows the Wi-Fi down for a while when it sees the first line in the log. */
+    @Test fun slowWifiIsLeftUntilItRecovers() {
+        if (InstrumentationRegistry.getArguments().getString("slow") == null) return
+        android.util.Log.i("LepszaSiecTest", "SLOW")
+        waitFor(150, "slow Wi-Fi is left") { State.view.using == Link.CELL }
+        SystemClock.sleep(20_000)
+        assertTrue("it stays on mobile data", State.view.using == Link.CELL)
+        android.util.Log.i("LepszaSiecTest", "NORMAL")
+        waitFor(150, "Wi-Fi is used again") { State.view.using == Link.WIFI }
+    }
+
     private fun waitFor(seconds: Int, what: String, condition: () -> Boolean) {
         val end = SystemClock.elapsedRealtime() + seconds * 1000
         while (!condition()) {
