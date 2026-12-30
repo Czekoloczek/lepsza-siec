@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lepsza sieć</string>
+    <!-- Catppuccin Mocha -->
+    <color name="crust">#11111B</color>
+    <color name="mauve">#CBA6F7</color>
+    <style name="App" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/crust</item>
+        <item name="android:colorAccent">@color/mauve</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Runs in CI on a booted emulator: the end-to-end tests, a slowed down Wi-Fi, and a killed helper.
+set -uo pipefail
+mkdir -p out
+pkg=pl.czekoloczek.lepszasiec
+apk=app/build/outputs/apk/debug/app-debug.apk
+bad=0
+fail() { echo "FAILED: $*"; bad=1; }
+default() { adb shell dumpsys connectivity | grep -m1 'Active default network' | tr -d '\r' | awk '{print $NF}'; }
+transport() { adb shell dumpsys connectivity | tr -d '\r' | grep -E "NetworkAgentInfo\{network\{$(default)\}" | head -1 | grep -oE 'Transports: [A-Z]+' | head -1; }
+waitfor() { for _ in $(seq 1 "$2"); do [ "$(transport)" = "Transports: $1" ] && return 0; sleep 1; done; return 1; }
+
+adb root >/dev/null; sleep 3; adb wait-for-device
+adb shell svc wifi enable; adb shell svc data enable
+waitfor WIFI 60 || fail "the emulator does not use Wi-Fi at the start: $(transport)"
+adb install -r "$apk" && adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell pm grant $pkg android.permission.POST_NOTIFICATIONS
+adb logcat -c
+
+echo "== end-to-end tests"
+timeout 420 adb shell am instrument -w $pkg.test/androidx.test.runner.AndroidJUnitRunner | tee out/instrumentation.txt
+grep -q '^OK (' out/instrumentation.txt || fail "instrumentation"
+adb logcat -d -s LepszaSiec AndroidRuntime > out/journal.txt
+
+echo "== the helper alone, killed while Wi-Fi is marked as bad"
+path=$(adb shell pm path $pkg | tr -d '\r' | sed 's/package://' | head -1)
+( echo "wifi bad"; sleep 40 ) | adb shell "CLASSPATH=$path app_process /system/bin --nice-name=lepszasiec $pkg.Helper" > out/helper.txt 2>&1 &
+waitfor CELLULAR 20 && echo "moved to mobile data" || fail "helper did not move the traffic"
+adb shell 'kill -9 $(pidof lepszasiec)' || fail "no helper to kill"
+waitfor WIFI 30 && echo "Wi-Fi is back after the kill" || fail "Wi-Fi did not come back after the kill"
+cat out/helper.txt
+
+echo "== screenshot"
+adb shell am start -W -n $pkg/.MainActivity >/dev/null; sleep 3
+adb exec-out screencap -p > out/screen.png
+adb logcat -d > out/logcat.txt
+exit $bad
